@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -26,6 +27,7 @@ public class BlogpostsController : ControllerBase
         return Ok(blogpost);
     }
 
+    [Authorize(Roles = "Editor,Admin")]
     [HttpPost]
     public async Task<ActionResult<BlogpostResponseDto>> Create(CreateBlogpostDto dto)
     {
@@ -33,6 +35,7 @@ public class BlogpostsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    [Authorize(Roles = "Editor,Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateBlogpostDto dto)
     {
@@ -41,6 +44,7 @@ public class BlogpostsController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = "Editor,Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
