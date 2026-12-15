@@ -53,10 +53,48 @@ dotnet run --project .\PortfolioApi\PortfolioApi.csproj --launch-profile https
 
 Swagger is beschikbaar op <https://localhost:7019>. Het HTTP-profiel gebruikt <http://localhost:5039>.
 
+## React-frontend starten
+
+De frontend staat in de map `frontend` (React + Vite + React Router). Vereist: Node.js 22.12 of nieuwer.
+
+Start eerst de API (zie hierboven), open daarna een tweede terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>.
+
+**Krijg je een 502 en in de Vite-terminal `http proxy error ... ECONNREFUSED`?** Dan draait de API niet op `https://localhost:7019`. Controleer in de API-terminal of er `Now listening on: https://localhost:7019` staat. Crasht de API bij het opstarten met een LocalDB-fout (`Local Database Runtime error`), start LocalDB dan eerst handmatig met `sqllocaldb start MSSQLLocalDB` en start de API opnieuw.
+
+### Hoe frontend, API en database lokaal samenwerken
+
+```
+React-component  →  src/api/projects.js  →  src/api/client.js (fetch /api/...)
+     →  Vite-proxy (localhost:5173/api)  →  ASP.NET API (https://localhost:7019/api)
+     →  Controller → Service → EF Core  →  SQL Server LocalDB
+```
+
+- `vite.config.js` stuurt alles onder `/api` door naar `https://localhost:7019`. Voor de browser draaien React en de API daardoor op dezelfde origin; CORS is lokaal niet nodig.
+- `client.js` gebruikt `credentials: "include"`, zodat de browser de Identity-cookie meestuurt.
+- Na een paginaverversing roept `AuthContext.jsx` `GET /api/auth/me` aan om de gebruiker en rollen op te halen. Alleen bij `Editor` of `Admin` toont React de beheerknoppen.
+- De API controleert zelf bij iedere schrijfactie de rol met `[Authorize(Roles = "Editor,Admin")]`. Zonder sessie volgt `401`, als Gast `403`; React toont daar een uitleg bij.
+- Er staan geen wachtwoorden, sleutels of tokens in de frontendcode of in localStorage. De sessie zit alleen in de HttpOnly-cookie van Identity.
+
+### Aandachtspunten vóór deployment (cookies en CSRF)
+
+- Lokaal zijn frontend en API dankzij de proxy dezelfde origin. Na deployment op verschillende domeinen zijn CORS (`WithOrigins(...)` + `AllowCredentials()`) en cookie-instellingen nodig (`SameSite=None` en `Secure` verplicht via HTTPS).
+- Met cookie-authenticatie is CSRF een risico: een andere site kan de browser een verzoek laten sturen waarbij de cookie meegaat. Houd `SameSite` zo strikt mogelijk (bij voorkeur frontend en API op hetzelfde domein) of voeg antiforgery-tokens toe.
+- Zet `secure: false` in de Vite-proxy alleen lokaal in; in productie hoort een geldig certificaat.
+
 ## Registreren, inloggen en lokaal rollen toekennen
 
 - `POST /api/auth/register` maakt een account aan met de rol `Gast`.
 - `POST /api/auth/login` controleert het wachtwoord en geeft bij succes een authenticatiecookie terug.
+- `POST /api/auth/logout` verwijdert de authenticatiecookie.
+- `GET /api/auth/me` geeft `email` en `roles` van de ingelogde gebruiker terug, of `401` zonder sessie.
 - Nieuwe wachtwoorden moeten minimaal acht tekens bevatten en voldoen ook aan Identity's standaardregels voor hoofdletters, kleine letters, cijfers en speciale tekens.
 
 Editor en Admin worden alleen lokaal toegekend:

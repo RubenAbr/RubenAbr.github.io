@@ -1,0 +1,313 @@
+/* Rustige stijl: papierkleur, inkt, dunne lijnen en schreefletters voor koppen. */
+:root {
+  --papier: #f8f6f1;
+  --papier-licht: #fcfaf6;
+  --papier-donker: #f5f4eb;
+  --inkt: #272824;
+  --grijs: #676861;
+  --lijn: #d7d3c9;
+  --groen: #23463b;
+  --roest: #984735;
+  --schreef: Georgia, "Times New Roman", serif;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--papier);
+  color: var(--inkt);
+  line-height: 1.7;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--schreef);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+a {
+  color: var(--roest);
+  text-underline-offset: 4px;
+}
+
+/* ---------- Header en navigatie ---------- */
+header {
+  background: var(--papier-donker);
+  border-bottom: 1px solid var(--lijn);
+  padding: 1.5rem 2rem 1rem;
+}
+
+.merk h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: 0.15em;
+}
+
+.merk span {
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  color: var(--grijs);
+  text-transform: uppercase;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+nav a {
+  color: var(--inkt);
+  text-decoration: none;
+  font-family: var(--schreef);
+  font-size: 1.1rem;
+}
+
+nav a:hover,
+nav a.active {
+  border-bottom: 1px solid var(--inkt);
+}
+
+.gebruiker {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--grijs);
+}
+
+/* ---------- Inhoud ---------- */
+/* Footer altijd onderaan: #root is een kolom van minstens schermhoogte,
+   en main neemt alle ruimte die overblijft. */
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  /* Achtergrondafbeelding achter de inhoud. Header en footer hebben een
+     eigen achtergrondkleur en bedekken hem daar. Bestand: public/achtergrond.jpg */
+  background: var(--papier) url("/achtergrond.jpg") center bottom / cover no-repeat fixed;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 3rem 2rem;
+  box-sizing: border-box;
+}
+
+main h2 {
+  font-size: 2rem;
+  margin: 0 0 1.5rem;
+}
+
+/* Klein label boven een kop, bijv. "01 · Werk" */
+.label {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--grijs);
+}
+
+/* Kaarten naast elkaar, op een smal scherm onder elkaar */
+.kaarten {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.kaart {
+  background: var(--papier-licht);
+  border: 1px solid var(--lijn);
+  border-top: 3px solid transparent;
+  padding: 1.5rem;
+  transition: border-color 0.2s;
+}
+
+.kaart:hover {
+  border-top-color: var(--roest);
+}
+
+.kaart h3 {
+  margin-top: 0;
+  font-size: 1.3rem;
+}
+
+.kaart p {
+  margin: 0.25rem 0;
+  color: var(--grijs);
+  font-size: 0.9rem;
+}
+
+/* WhoAmI-pagina: blokken in een raster */
+.info-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.info-blok {
+  background: var(--papier-licht);
+  border: 1px solid var(--lijn);
+  padding: 1.5rem;
+}
+
+.info-blok h3 {
+  margin: 0.25rem 0 1rem;
+  font-size: 1.3rem;
+}
+
+.tags {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tags li {
+  border: 1px solid var(--lijn);
+  padding: 0.2rem 0.7rem;
+  font-size: 0.85rem;
+  background: var(--papier);
+}
+
+/* Detailpagina: licht vlak, zodat tekst leesbaar blijft op de achtergrond */
+article {
+  max-width: 680px;
+  background: var(--papier-licht);
+  border: 1px solid var(--lijn);
+  padding: 2rem;
+}
+
+/* ---------- Knoppen ---------- */
+button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.5rem 1.2rem;
+  margin: 0.5rem 0.5rem 0 0;
+  background: transparent;
+  color: var(--inkt);
+  border: 1px solid var(--inkt);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--papier-donker);
+}
+
+button[type="submit"],
+.knop-hoofd {
+  background: var(--groen);
+  border-color: var(--groen);
+  color: white;
+}
+
+button[type="submit"]:hover,
+.knop-hoofd:hover {
+  background: #2f5a4c;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--roest);
+  outline-offset: 2px;
+}
+
+/* ---------- Formulieren ---------- */
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 440px;
+  background: var(--papier-licht);
+  border: 1px solid var(--lijn);
+  padding: 2rem;
+  margin-bottom: 2rem;
+}
+
+/* Login- en registratieformulier in het midden van de pagina */
+.form-midden {
+  margin: 2rem auto;
+}
+
+form h2,
+form h3 {
+  margin-top: 0;
+}
+
+label {
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--grijs);
+  margin-top: 0.5rem;
+}
+
+input,
+textarea {
+  font: inherit;
+  padding: 0.5rem;
+  background: white;
+  border: 1px solid var(--lijn);
+  border-radius: 0;
+}
+
+small {
+  color: var(--grijs);
+}
+
+/* ---------- Meldingen ---------- */
+.fout,
+.melding {
+  padding: 0.6rem 1rem;
+  border-left: 3px solid;
+  background: var(--papier-licht);
+}
+
+.fout {
+  color: var(--roest);
+}
+
+.melding {
+  color: var(--groen);
+}
+
+/* ---------- Footer ---------- */
+footer {
+  background: var(--papier-donker);
+  border-top: 1px solid var(--lijn);
+  color: var(--grijs);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-align: center;
+  padding: 2rem;
+}
+
+/* ---------- Kleine schermen ---------- */
+@media (max-width: 600px) {
+  header,
+  main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .gebruiker {
+    margin-left: 0;
+    width: 100%;
+  }
+}
