@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -16,6 +17,14 @@ public sealed class PortfolioApiFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
     }
+
+    // Iedere test-client stuurt cookies mee en voegt bij schrijfacties een CSRF-token toe.
+    // "new" vervangt CreateClient() voor alle tests die deze factory gebruiken.
+    public new HttpClient CreateClient() =>
+        CreateDefaultClient(
+            new Uri("https://localhost"),
+            new CsrfHandler(),
+            new CookieContainerHandler());
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
