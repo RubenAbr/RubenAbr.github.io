@@ -1,6 +1,13 @@
 # Buildresultaten van .NET (worden bij iedere build opnieuw gemaakt)
 bin/
 obj/
+out/
+**/TestResults/
+
+# Lokale geheimen: nooit committen. .env.example (zonder geheimen) mag wel.
+.env
+.env.*
+!.env.example
 
 # Instellingen van Claude Code (alleen voor lokaal gebruik)
 .claude/
