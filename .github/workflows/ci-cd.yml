@@ -96,13 +96,24 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # Het Express-environment ondersteunt geen managed identity voor de apps.
+      # Daarom halen de apps images op met het admin-account van de registry.
+      # Het wachtwoord wordt hier opgehaald en in de log gemaskeerd; het staat nergens in GitHub.
+      - name: Registry-inlog voor de apps ophalen
+        env:
+          ACR_NAME: ${{ vars.ACR_NAME }}
+        run: |
+          ACR_USER=$(az acr credential show -n "$ACR_NAME" --query username -o tsv)
+          ACR_PASS=$(az acr credential show -n "$ACR_NAME" --query "passwords[0].value" -o tsv)
+          echo "::add-mask::$ACR_PASS"
+          echo "ACR_USER=$ACR_USER" >> "$GITHUB_ENV"
+          echo "ACR_PASS=$ACR_PASS" >> "$GITHUB_ENV"
       - name: Nieuwe API-versie
         run: |
           az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$API_APP" \
             --type internal --target-port 8080 --transport auto --output none
-          # De app haalt images op met zijn eigen managed identity (rol AcrPull).
           az containerapp registry set -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --server "$ACR_LOGIN_SERVER" --identity system --output none
+            --server "$ACR_LOGIN_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" \
             --image "$ACR_LOGIN_SERVER/portfolio-api:$GITHUB_SHA" --output none
       - name: Nieuwe frontend-versie
@@ -113,7 +124,7 @@ jobs:
           az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$WEB_APP" \
             --type external --target-port 8080 --transport auto --output none
           az containerapp registry set -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --server "$ACR_LOGIN_SERVER" --identity system --output none
+            --server "$ACR_LOGIN_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$WEB_APP" \
             --image "$ACR_LOGIN_SERVER/portfolio-web:$GITHUB_SHA" \
             --set-env-vars "API_ORIGIN=https://$API_HOST" --output none
