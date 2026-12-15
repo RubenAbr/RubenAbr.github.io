@@ -52,9 +52,14 @@ Laat bij beide ingresses **Allow insecure connections uit** staan. Azure beëind
 
 ## 3 Images kunnen ophalen
 
-Zet voor beide Container Apps onder *Security > Identity* een **system assigned managed identity** aan. Geef beide identities via de registry > *Access control (IAM)* > *Add role assignment* de rol **AcrPull** (*Assign access to*: Managed identity > Container App).
+De MovieLab-handleiding laat beide apps images ophalen met een **system assigned managed identity** en de rol **AcrPull**. In dit project kan dat niet: de portal maakte `cae-portfolio` aan als **Express**-environment, en daar wordt een managed identity op een Container App niet ondersteund (`ExpressSystemAssignedIdentityNotSupported`). Erger nog: een app waarop de identity al aanstaat, is daarna niet meer te wijzigen, ook niet om de identity uit te zetten. Beide apps moesten daarom verwijderd en zonder identity opnieuw aangemaakt worden. Zet bij een Express-environment dus **geen** identity aan op de apps.
 
-De koppeling tussen app en registry zet de workflow zelf, vlak voor iedere update, met `az containerapp registry set --identity system`. Dat kan niet eerder in de portal, omdat de registry dan nog leeg is. Er is dus geen registry-wachtwoord nodig: de app logt in met zijn eigen identity.
+Gebruik in plaats daarvan het **admin-account van de registry**:
+
+1. Zet bij de registry onder *Settings > Access keys* **Admin user** aan. Bekijk of kopieer de wachtwoorden niet; dat is niet nodig.
+2. De workflow haalt bij iedere deploy de gebruikersnaam en het wachtwoord op met `az acr credential show` (de GitHub-identity heeft daarvoor Contributor op de resource group), maskeert het wachtwoord in de log met `::add-mask::` en geeft het door met `az containerapp registry set --username … --password …`. Azure bewaart het dan als secret in de app.
+
+Het registry-wachtwoord staat zo nergens in GitHub of in de repository. Wil je het vervangen, klik dan bij *Access keys* op *Regenerate*; de volgende deploy gebruikt automatisch het nieuwe wachtwoord.
 
 ## 4 GitHub mag publiceren (OIDC)
 
