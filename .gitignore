@@ -1,0 +1,6 @@
+# Buildresultaten van .NET (worden bij iedere build opnieuw gemaakt)
+bin/
+obj/
+
+# Instellingen van Claude Code (alleen voor lokaal gebruik)
+.claude/
