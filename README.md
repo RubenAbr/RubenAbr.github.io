@@ -2,6 +2,27 @@
 
 ASP.NET Core 10 Web API voor projecten en blogposts. De API gebruikt Entity Framework Core met SQL Server LocalDB, ASP.NET Core Identity en authenticatiecookies. De xUnit-tests controleren de routes via HTTP.
 
+## Uitvoer builds en tests
+
+### dotnet test output
+  PortfolioApi.Tests test net10.0 succeeded (5,6s)
+
+Test summary: total: 21, failed: 0, succeeded: 21, skipped: 0, duration: 5,5s
+Build succeeded in 9,4s
+
+### npm run build output
+> frontend@0.0.0 build
+> vite build
+
+vite v8.4.3 building client environment for production...
+✓ 113 modules transformed.
+computing gzip size...
+dist/index.html                   0.46 kB │ gzip:  0.29 kB
+dist/assets/index-DePcVPLF.css    3.65 kB │ gzip:  1.28 kB
+dist/assets/index-DgxzgeMu.js   272.91 kB │ gzip: 85.50 kB
+
+✓ built in 382ms
+
 ## Vereisten
 
 - .NET 10 SDK
