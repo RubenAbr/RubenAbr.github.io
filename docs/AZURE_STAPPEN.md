@@ -11,12 +11,12 @@ Maak één resource group voor deze opdracht, bijvoorbeeld `rg-portfolio`, in ee
 | Resource | Instellingen |
 | --- | --- |
 | Azure Container Registry | Basic, admin user uit |
-| Container Apps environment | Consumption, één gezamenlijke omgeving, Monitoring: *Don't save logs* |
-| API Container App (bijv. `portfolio-api`) | interne ingress (HTTP), min 0 en max 1 replica |
-| Web Container App (bijv. `portfolio-web`) | externe (publieke) ingress, min 0 en max 1 replica |
+| Container Apps environment (bijv. `cae-portfolio`) | Consumption, één gezamenlijke omgeving, Monitoring: *Don't save logs* (in dit abonnement wordt dit een **Express**-environment, zie stap 3) |
+| API Container App `portfolio-api` | aanmaken in **stap 3** via Cloud Shell; externe HTTPS-ingress, min 0 en max 1 replica |
+| Web Container App `portfolio-web` | aanmaken in **stap 3** via Cloud Shell; externe HTTPS-ingress, min 0 en max 1 replica |
 | Azure SQL Database | nieuwe logische server met **SQL authentication** (eigen beheerdersnaam en wachtwoord), database `PortfolioDb`, tier **Basic** (5 DTU, 2 GB) |
 
-Gebruik bij het aanmaken van de twee Container Apps de voorgestelde quickstart-image. De workflow vervangt die image later door jouw images en zet de target port op 8080. Kies single revision mode en maximaal één replica per app.
+Maak de twee Container Apps **niet** in de portal aan. In een Express-environment moet de registry-inlog meegegeven worden op het moment dat je de app aanmaakt (zie stap 3).
 
 **Waarom Basic en niet de gratis database?** De gratis aanbieding (*Apply offer*, serverless) wordt niet in elke regio ondersteund; in Austria East mislukte die met *ProvisioningDisabled*. Basic kost ongeveer $5 per maand van het studententegoed, heeft een vaste prijs en pauzeert niet, dus er is geen trage eerste aanvraag. Zet bij de database **Workload environment** op *Development*, anders stelt de portal een dure Hyperscale-configuratie voor.
 
@@ -40,35 +40,87 @@ Server=tcp:SERVERNAAM.database.windows.net,1433;Initial Catalog=PortfolioDb;User
 
 Vervang `{your_password}` door het beheerderswachtwoord (zonder accolades). Gebruik je de gratis serverless database, zet `Connection Timeout` dan op 60, zodat de verbinding kan wachten tot een gepauzeerde database weer actief is. Bij Basic is de standaardwaarde 30 genoeg.
 
-Maak in de **API Container App** onder *Settings > Secrets* een secret `portfolio-db` met deze connectionstring. Stel daarna onder *Containers > Environment variables* in:
+Sla deze connectionstring nergens op. Je typt hem in stap 3 één keer in Cloud Shell; daar wordt hij de secret `portfolio-db` van de API-app. De API krijgt deze omgevingsvariabelen:
 
 | Naam | Waarde |
 | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `ConnectionStrings__DefaultConnection` | *Reference a secret* → `portfolio-db` |
+| `ConnectionStrings__DefaultConnection` | verwijzing naar de secret `portfolio-db` (`secretref:portfolio-db`) |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` |
 
-Laat bij beide ingresses **Allow insecure connections uit** staan. Azure beëindigt HTTPS vóór de container. Met `ASPNETCORE_FORWARDEDHEADERS_ENABLED` ziet ASP.NET Core toch dat het oorspronkelijke verzoek HTTPS was. Dat is nodig voor de `Secure`-cookies en de CSRF-tokens. Deze instelling is alleen veilig omdat de API een **interne** ingress heeft en dus niet rechtstreeks vanaf internet bereikbaar is.
+Beide ingresses accepteren **alleen HTTPS** (*Allow insecure connections* uit). Azure beëindigt HTTPS vóór de container. Met `ASPNETCORE_FORWARDEDHEADERS_ENABLED` ziet ASP.NET Core toch dat het oorspronkelijke verzoek HTTPS was. Dat is nodig voor de `Secure`-cookies en de CSRF-tokens.
 
-## 3 Images kunnen ophalen
+## 3 Container Apps aanmaken (Cloud Shell)
 
-De MovieLab-handleiding laat beide apps images ophalen met een **system assigned managed identity** en de rol **AcrPull**. In dit project kan dat niet: de portal maakte `cae-portfolio` aan als **Express**-environment, en daar wordt een managed identity op een Container App niet ondersteund (`ExpressSystemAssignedIdentityNotSupported`). Erger nog: een app waarop de identity al aanstaat, is daarna niet meer te wijzigen, ook niet om de identity uit te zetten. Beide apps moesten daarom verwijderd en zonder identity opnieuw aangemaakt worden. Zet bij een Express-environment dus **geen** identity aan op de apps.
+### Waarom dit anders is dan in MovieLab
 
-Ook het **admin-account** van de registry werkt niet in Express (`BuildFailed: Authentication failed when pulling container image`, ook via de portal getest). Wat wel werkt, is een **repository-scoped ACR-token** met alleen leesrechten. Een Express-environment is in dit Azure for Students-abonnement niet te vermijden: ook via de CLI (`az containerapp env create`, met en zonder `--enable-workload-profiles false`) maakte Azure steeds een Express-environment.
+Een Express-environment is in dit Azure for Students-abonnement niet te vermijden: de portal en de CLI (`az containerapp env create`, met en zonder `--enable-workload-profiles false`) maakten steeds een Express-environment. Express heeft beperkingen die de MovieLab-aanpak onmogelijk maken. Ze zijn allemaal getest:
 
-1. Maak eenmalig in **Cloud Shell** (knop `>_` in de portal) het token aan. Het wachtwoord hoef je niet te bewaren:
+| MovieLab-aanpak | Wat er in Express gebeurt |
+| --- | --- |
+| Images ophalen met een **managed identity** + `AcrPull` | Niet ondersteund (`ExpressSystemAssignedIdentityNotSupported`). Een app waarop de identity al aanstaat, is daarna niet meer te wijzigen. |
+| Registry-inlog later instellen (portal of `az containerapp registry set`) | Het ophalen van images breekt (`Authentication failed when pulling container image`), met het admin-account én met een token, ook met een wachtwoord dat elders wel werkt. |
+| API met een **interne** ingress | De interne naam (`portfolio-api.internal.…`) wijst naar hetzelfde publieke IP-adres, het HTTPS-certificaat klopt niet voor die naam, en de korte appnaam (`http://portfolio-api`) bestaat niet. De frontend kan de API zo niet bereiken. |
 
-   ```bash
-   az acr token create -n ca-pull -r portfolioruben \
-     --repository portfolio-api content/read --repository portfolio-web content/read \
-     --query name -o tsv
-   ```
+Wat wel werkt:
 
-   Let op: de CLI toont het gegenereerde wachtwoord als waarschuwing op het scherm. Dat is niet erg, want de workflow maakt bij iedere deploy een nieuw wachtwoord en het oude vervalt daarmee.
-2. Laat de **Admin user** van de registry uit.
-3. De workflow maakt bij iedere deploy een nieuw wachtwoord voor het token met `az acr token credential generate` (de GitHub-identity mag dat via Contributor op de resource group), maskeert het in de log met `::add-mask::` en geeft het door met `az containerapp registry set --username ca-pull --password …`. Azure bewaart het als secret in de app.
+- een **ACR-token** met alleen leesrechten op de twee images, meegegeven **bij het aanmaken** van de app;
+- daarna alleen nog `az containerapp update --image …` (dat doet de workflow);
+- een **externe HTTPS-ingress** voor de API.
 
-Het token mag alleen deze twee images **lezen**. Het wachtwoord staat nergens in GitHub of in de repository en wordt bij elke deploy vervangen.
+### Stappen
+
+Voer dit uit nadat de workflow minstens één keer images heeft gepubliceerd (job *publish*). Gebruik als `TAG` de commit-SHA van die run; je ziet de tags bij de registry onder *Services > Repositories*. Open **Cloud Shell** (knop `>_` in de portal, kies Bash):
+
+```bash
+ACR=portfolioruben.azurecr.io
+TAG=<commit-sha van een gepubliceerde versie>
+
+# Token dat alleen portfolio-api en portfolio-web mag lezen.
+# 2>/dev/null voorkomt dat de CLI het wachtwoord als waarschuwing op het scherm zet.
+TOKEN_PW=$(az acr token create -n ca-pull -r portfolioruben \
+  --repository portfolio-api content/read --repository portfolio-web content/read \
+  --query "credentials.passwords[0].value" -o tsv 2>/dev/null)
+
+# Typ de connectionstring uit stap 2; hij wordt niet getoond.
+read -s -p "Connectionstring van de database: " DB; echo
+
+az containerapp create -n portfolio-api -g rg-portfolio --environment cae-portfolio \
+  --image $ACR/portfolio-api:$TAG \
+  --registry-server $ACR --registry-username ca-pull --registry-password "$TOKEN_PW" \
+  --secrets "portfolio-db=$DB" \
+  --env-vars ASPNETCORE_ENVIRONMENT=Production \
+    ConnectionStrings__DefaultConnection=secretref:portfolio-db \
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+  --ingress external --target-port 8080 --transport auto \
+  --min-replicas 0 --max-replicas 1 -o none
+
+API_HOST=$(az containerapp show -n portfolio-api -g rg-portfolio \
+  --query properties.configuration.ingress.fqdn -o tsv)
+
+az containerapp create -n portfolio-web -g rg-portfolio --environment cae-portfolio \
+  --image $ACR/portfolio-web:$TAG \
+  --registry-server $ACR --registry-username ca-pull --registry-password "$TOKEN_PW" \
+  --env-vars "API_ORIGIN=https://$API_HOST" \
+  --ingress external --target-port 8080 --transport auto \
+  --min-replicas 0 --max-replicas 1 -o none
+
+unset DB TOKEN_PW
+```
+
+Laat de **Admin user** van de registry uit. Het token-wachtwoord en de connectionstring staan daarna alleen als secret in de apps, niet in GitHub of in de repository.
+
+**Belangrijk:** wijzig de registry-instellingen van de apps hierna niet meer. Moet het token-wachtwoord vervangen worden, verwijder dan beide apps en voer deze stap opnieuw uit. De database blijft daarbij gewoon bestaan.
+
+### Gevolg van de externe API-ingress
+
+De API is nu ook rechtstreeks via internet aan te roepen, niet alleen via de frontend. Dat is aanvaardbaar, om drie redenen:
+
+- Alle routes hebben dezelfde beveiliging als via de frontend: de Identity-cookie, rollen en het CSRF-token.
+- Alleen HTTPS wordt geaccepteerd.
+- De API gebruikt het IP-adres van de client nergens voor, dus een vervalste `X-Forwarded-For`-header heeft geen effect.
+
+Nginx in de frontend praat met de API via HTTPS en controleert daarbij het certificaat.
 
 ## 4 GitHub mag publiceren (OIDC)
 
