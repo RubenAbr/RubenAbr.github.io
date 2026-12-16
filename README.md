@@ -2,6 +2,93 @@
 
 ASP.NET Core 10 Web API voor projecten en blogposts. De API gebruikt Entity Framework Core met SQL Server LocalDB, ASP.NET Core Identity en authenticatiecookies. De xUnit-tests controleren de routes via HTTP.
 
+Je kunt het project op twee manieren lokaal starten:
+
+- **Met Docker Compose** (frontend, API en database in containers): zie [Starten met Docker Compose](#starten-met-docker-compose).
+- **Zonder containers** (LocalDB, `dotnet run` en `npm run dev`): zie [Database instellen en migraties toepassen](#database-instellen-en-migraties-toepassen) en verder.
+
+Publiceren naar Azure gaat via GitHub Actions: zie [Publiceren naar Azure](#publiceren-naar-azure) en [docs/AZURE_STAPPEN.md](docs/AZURE_STAPPEN.md).
+
+## Starten met Docker Compose
+
+Vereist: Docker Desktop (Linux-containers) en de .NET 10 SDK (voor `dotnet ef`).
+
+| Service | Wat draait er? | Bereikbaar op |
+| --- | --- | --- |
+| `web` | Nginx met de React-productiebuild; stuurt `/api` door naar de API | <http://localhost:8080> |
+| `api` | ASP.NET Core-API (Kestrel op poort 8080) | alleen binnen het Compose-netwerk: `http://api:8080` |
+| `db` | SQL Server 2022 (`mcr.microsoft.com/mssql/server:2022-latest`) met benoemd volume `portfolio-data` | binnen Compose `db:1433`, vanaf de laptop `127.0.0.1:14330` |
+
+### 1. Configuratie invullen
+
+Kopieer `.env.example` naar `.env` en kies een eigen lokaal wachtwoord. `.env` staat in `.gitignore` en `.dockerignore` en wordt nooit gecommit.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+SQL Server eist minimaal 8 tekens met hoofdletter, kleine letter, cijfer en symbool. Gebruik geen puntkomma of aanhalingstekens.
+
+### 2. Database starten en migraties toepassen
+
+```powershell
+docker compose up -d --wait db
+```
+
+Zet de connectionstring voor de laptop in een omgevingsvariabele (alleen voor deze terminal) en pas de migraties toe. Gebruik `127.0.0.1` en niet `localhost`: `localhost` kan naar IPv6 (`::1`) wijzen, terwijl de container alleen op `127.0.0.1` luistert.
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=127.0.0.1,14330;Database=PortfolioDb;User Id=sa;Password=JOUW_WACHTWOORD;TrustServerCertificate=True"
+dotnet tool restore
+dotnet ef database update --project PortfolioApi/PortfolioApi.csproj
+```
+
+### 3. De hele applicatie starten
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Open <http://localhost:8080>. De eerste keer is de lijst leeg.
+
+### 4. Testrollen toekennen
+
+Registreer via de website een account (rol `Gast`). Pas bovenaan `PortfolioApi/scripts/AssignRole.sql` het e-mailadres en de rol (`Editor` of `Admin`) aan en voer het script uit in de databasecontainer:
+
+```powershell
+docker compose cp PortfolioApi/scripts/AssignRole.sql db:/tmp/AssignRole.sql
+docker compose exec db /opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "JOUW_WACHTWOORD" -d PortfolioDb -i /tmp/AssignRole.sql
+```
+
+Log daarna opnieuw in. (`-I` zet `QUOTED_IDENTIFIER` aan; dat eist SQL Server voor de Identity-tabellen.)
+
+### 5. Gegevensbehoud controleren
+
+Maak als Editor een project aan en vervang daarna alle containers:
+
+```powershell
+docker compose up -d --force-recreate
+```
+
+Het project bestaat nog: de databasebestanden staan in het benoemde volume `portfolio-data`, niet in de container. Je moet wel opnieuw inloggen, omdat de nieuwe API-container nieuwe sleutels voor de sessiecookie heeft.
+
+`docker compose down` verwijdert containers en netwerk maar bewaart het volume. **`docker compose down -v` verwijdert ook het volume en dus alle lokale data.**
+
+## Publiceren naar Azure
+
+De workflow `.github/workflows/ci-cd.yml` heeft drie jobs:
+
+1. **verify**: voert de bestaande xUnit-tests (`dotnet test PortfolioWebsite.slnx`) en de React-build (`npm ci` + `npm run build`) uit. Bij iedere push en pull request naar `main`, en bij een handmatige start.
+2. **publish**: bouwt de images `portfolio-api` en `portfolio-web`, met de commit-SHA als tag, en zet ze in Azure Container Registry. Draait alleen als `verify` slaagt, de run vanaf `main` komt en de repositoryvariabele `ENABLE_AZURE_DEPLOYMENT` op `true` staat. Een mislukte test of build blokkeert dus het publiceren.
+3. **deploy**: zet de nieuwe images in de twee Azure Container Apps.
+
+De eenmalige inrichting van Azure (resources, secrets, migraties en testrollen) staat in [docs/AZURE_STAPPEN.md](docs/AZURE_STAPPEN.md). Het testproject wordt niet gedeployed.
+
+### Opnieuw publiceren
+
+Commit en push een wijziging naar `main` (of start de workflow handmatig via **Actions > Portfolio CI en CD > Run workflow**). De workflow test, bouwt en publiceert de nieuwe versie. De Azure-database blijft staan, dus bestaande projecten, blogposts en accounts blijven bewaard. Na een publicatie moet je mogelijk opnieuw inloggen.
+
 ## Uitvoer builds en tests
 
 ### dotnet test output
@@ -104,11 +191,12 @@ React-component  →  src/api/projects.js  →  src/api/client.js (fetch /api/..
 - De API controleert zelf bij iedere schrijfactie de rol met `[Authorize(Roles = "Editor,Admin")]`. Zonder sessie volgt `401`, als Gast `403`; React toont daar een uitleg bij.
 - Er staan geen wachtwoorden, sleutels of tokens in de frontendcode of in localStorage. De sessie zit alleen in de HttpOnly-cookie van Identity.
 
-### Aandachtspunten vóór deployment (cookies en CSRF)
+### Cookies en CSRF
 
-- Lokaal zijn frontend en API dankzij de proxy dezelfde origin. Na deployment op verschillende domeinen zijn CORS (`WithOrigins(...)` + `AllowCredentials()`) en cookie-instellingen nodig (`SameSite=None` en `Secure` verplicht via HTTPS).
-- Met cookie-authenticatie is CSRF een risico: een andere site kan de browser een verzoek laten sturen waarbij de cookie meegaat. Houd `SameSite` zo strikt mogelijk (bij voorkeur frontend en API op hetzelfde domein) of voeg antiforgery-tokens toe.
-- Zet `secure: false` in de Vite-proxy alleen lokaal in; in productie hoort een geldig certificaat.
+- Frontend en API hebben voor de browser één origin: lokaal via de Vite-proxy of Nginx, in Azure via de Nginx-container die `/api` doorstuurt. CORS is daardoor niet nodig.
+- De sessiecookie `Portfolio.Session` is `HttpOnly` en `SameSite=Lax`. Buiten Development is hij ook `Secure`, dus alleen via HTTPS.
+- **CSRF:** de API controleert bij iedere POST, PUT en DELETE een antiforgery-token (`AutoValidateAntiforgeryToken`). `client.js` haalt vóór iedere schrijfactie een token op via `GET /api/security/csrf` en stuurt het mee in de header `X-CSRF-TOKEN`. Zonder geldig token antwoordt de API met `400`. Het token vervangt de login- en rolcontrole niet: zonder sessie blijft het `401`, als Gast `403`.
+- Zet `secure: false` in de Vite-proxy alleen lokaal in; in productie controleert Nginx het certificaat van de API wel.
 
 ## Registreren, inloggen en lokaal rollen toekennen
 
@@ -116,6 +204,7 @@ React-component  →  src/api/projects.js  →  src/api/client.js (fetch /api/..
 - `POST /api/auth/login` controleert het wachtwoord en geeft bij succes een authenticatiecookie terug.
 - `POST /api/auth/logout` verwijdert de authenticatiecookie.
 - `GET /api/auth/me` geeft `email` en `roles` van de ingelogde gebruiker terug, of `401` zonder sessie.
+- `GET /api/security/csrf` geeft een CSRF-token terug dat bij iedere schrijfactie (ook register, login en logout) in de header `X-CSRF-TOKEN` mee moet.
 - Nieuwe wachtwoorden moeten minimaal acht tekens bevatten en voldoen ook aan Identity's standaardregels voor hoofdletters, kleine letters, cijfers en speciale tekens.
 
 Editor en Admin worden alleen lokaal toegekend:

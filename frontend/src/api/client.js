@@ -17,10 +17,22 @@ export class ApiError extends Error {
 export async function apiRequest(path, options = {}) {
   const { body, ...rest } = options;
 
+  const headers = body !== undefined ? { "Content-Type": "application/json" } : {};
+  const method = (rest.method ?? "GET").toUpperCase();
+
+  // Schrijfacties (POST, PUT, DELETE) sturen een CSRF-token mee in de header.
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrf = await fetch("/api/security/csrf", {
+      credentials: "include", cache: "no-store", signal: rest.signal
+    });
+    if (!csrf.ok) throw new ApiError(csrf.status, "Beveiligingstoken ophalen is mislukt.");
+    headers["X-CSRF-TOKEN"] = (await csrf.json()).token;
+  }
+
   const request = {
     ...rest,
     credentials: "include", // stuurt de sessiecookie mee
-    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined
   };
 
