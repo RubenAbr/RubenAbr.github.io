@@ -96,17 +96,19 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      # Het Express-environment ondersteunt geen managed identity voor de apps.
-      # Daarom halen de apps images op met het admin-account van de registry.
-      # Het wachtwoord wordt hier opgehaald en in de log gemaskeerd; het staat nergens in GitHub.
-      - name: Registry-inlog voor de apps ophalen
+      # Het Express-environment ondersteunt geen managed identity en geen admin-account
+      # voor het ophalen van images. Wel een ACR-token (ca-pull) dat alleen
+      # portfolio-api en portfolio-web mag lezen. Bij iedere deploy krijgt dat token
+      # een nieuw wachtwoord; dat wordt gemaskeerd en staat nergens in GitHub.
+      - name: Registry-inlog voor de apps vernieuwen
         env:
           ACR_NAME: ${{ vars.ACR_NAME }}
         run: |
-          ACR_USER=$(az acr credential show -n "$ACR_NAME" --query username -o tsv)
-          ACR_PASS=$(az acr credential show -n "$ACR_NAME" --query "passwords[0].value" -o tsv)
+          ACR_PASS=$(az acr token credential generate -n ca-pull -r "$ACR_NAME" \
+            --password1 --query "passwords[0].value" -o tsv 2>/dev/null) \
+            || { echo "::error::Wachtwoord van het ACR-token vernieuwen is mislukt"; exit 1; }
           echo "::add-mask::$ACR_PASS"
-          echo "ACR_USER=$ACR_USER" >> "$GITHUB_ENV"
+          echo "ACR_USER=ca-pull" >> "$GITHUB_ENV"
           echo "ACR_PASS=$ACR_PASS" >> "$GITHUB_ENV"
       - name: Nieuwe API-versie
         run: |
