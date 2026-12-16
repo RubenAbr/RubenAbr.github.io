@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="pijl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <style>
+      .titel { font-size: 15px; font-weight: 700; fill: #111; }
+      .kop { font-size: 14px; font-weight: 700; fill: #111; }
+      .tekst { font-size: 12px; fill: #333; }
+      .label { font-size: 12px; fill: #222; font-weight: 600; }
+      .lijn { stroke: #333; stroke-width: 1.6; fill: none; }
+      .stippel { stroke: #333; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; }
+      .blok { fill: #ffffff; stroke-width: 1.5; rx: 6; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="800" fill="#ffffff"/>
+
+  <!-- Ontwikkelaar -->
+  <rect x="30" y="60" width="260" height="110" class="blok" stroke="#555"/>
+  <text x="45" y="88" class="kop">Ontwikkelaar (laptop)</text>
+  <text x="45" y="112" class="tekst">Code, xUnit-tests, Docker Compose</text>
+  <text x="45" y="132" class="tekst">git push naar r-9 → PR → main</text>
+  <text x="45" y="152" class="tekst">EF-migraties (eenmalig)</text>
+
+  <!-- GitHub -->
+  <rect x="340" y="20" width="830" height="180" rx="8" fill="#f6f8fa" stroke="#24292f" stroke-width="1.5"/>
+  <text x="360" y="46" class="titel">GitHub – RubenAbr/RubenAbr.github.io</text>
+  <text x="360" y="68" class="tekst">GitHub Actions: workflow "Portfolio CI en CD" (ci-cd.yml), deploy-environment "azure" (alleen main)</text>
+
+  <rect x="370" y="90" width="230" height="85" class="blok" stroke="#24292f"/>
+  <text x="385" y="114" class="kop">1. verify</text>
+  <text x="385" y="136" class="tekst">dotnet test (21 xUnit-tests)</text>
+  <text x="385" y="156" class="tekst">npm ci + npm run build</text>
+
+  <rect x="640" y="90" width="230" height="85" class="blok" stroke="#24292f"/>
+  <text x="655" y="114" class="kop">2. publish</text>
+  <text x="655" y="136" class="tekst">docker build: api + web</text>
+  <text x="655" y="156" class="tekst">tag = commit-SHA</text>
+
+  <rect x="910" y="90" width="230" height="85" class="blok" stroke="#24292f"/>
+  <text x="925" y="114" class="kop">3. deploy</text>
+  <text x="925" y="136" class="tekst">az containerapp update</text>
+  <text x="925" y="156" class="tekst">--image …:commit-SHA</text>
+
+  <line x1="600" y1="132" x2="638" y2="132" class="lijn" marker-end="url(#pijl)"/>
+  <line x1="870" y1="132" x2="908" y2="132" class="lijn" marker-end="url(#pijl)"/>
+
+  <!-- Laptop naar GitHub -->
+  <line x1="290" y1="110" x2="368" y2="110" class="lijn" marker-end="url(#pijl)"/>
+  <text x="296" y="102" class="label">push</text>
+
+  <!-- Azure -->
+  <rect x="340" y="240" width="830" height="490" rx="8" fill="#eef6fc" stroke="#0078d4" stroke-width="1.8"/>
+  <text x="360" y="266" class="titel">Azure for Students – resource group rg-portfolio (Austria East)</text>
+
+  <!-- Geheimen -->
+  <rect x="370" y="290" width="230" height="110" class="blok" stroke="#8a6d00"/>
+  <text x="385" y="314" class="kop">Geheimen</text>
+  <text x="385" y="336" class="tekst">DB-connectionstring: secret</text>
+  <text x="385" y="352" class="tekst">"portfolio-db" in de API-app</text>
+  <text x="385" y="372" class="tekst">Token-wachtwoord: registry-secret</text>
+  <text x="385" y="388" class="tekst">GitHub bevat geen wachtwoorden</text>
+
+  <!-- ACR -->
+  <rect x="640" y="290" width="230" height="110" class="blok" stroke="#0078d4"/>
+  <text x="655" y="314" class="kop">Azure Container Registry</text>
+  <text x="655" y="336" class="tekst">portfolioruben (Basic)</text>
+  <text x="655" y="356" class="tekst">portfolio-api:SHA, portfolio-web:SHA</text>
+  <text x="655" y="376" class="tekst">token ca-pull: alleen lezen</text>
+  <text x="655" y="392" class="tekst">admin-user uit</text>
+
+  <!-- Entra -->
+  <rect x="910" y="290" width="230" height="110" class="blok" stroke="#0078d4"/>
+  <text x="925" y="314" class="kop">Microsoft Entra ID</text>
+  <text x="925" y="336" class="tekst">managed identity</text>
+  <text x="925" y="352" class="tekst">id-github-portfolio</text>
+  <text x="925" y="372" class="tekst">federated credential (OIDC)</text>
+  <text x="925" y="390" class="tekst">Contributor + AcrPush</text>
+
+  <!-- GitHub naar Azure -->
+  <line x1="755" y1="175" x2="755" y2="288" class="lijn" marker-end="url(#pijl)"/>
+  <text x="762" y="226" class="label">docker push</text>
+  <line x1="1025" y1="175" x2="1025" y2="288" class="lijn" marker-end="url(#pijl)"/>
+  <text x="1032" y="220" class="label">OIDC-login</text>
+  <text x="1032" y="234" class="label">(geen secrets)</text>
+
+  <!-- Container Apps environment -->
+  <rect x="370" y="440" width="770" height="140" rx="8" fill="#ffffff" fill-opacity="0.6" stroke="#5c9bd6" stroke-width="1.5" stroke-dasharray="7 4"/>
+  <text x="385" y="462" class="kop">Container Apps environment cae-portfolio (Express)</text>
+
+  <rect x="395" y="475" width="225" height="90" class="blok" stroke="#107c10"/>
+  <text x="410" y="498" class="kop">portfolio-web</text>
+  <text x="410" y="518" class="tekst">nginx + React-build</text>
+  <text x="410" y="536" class="tekst">proxy /api/* naar de API</text>
+  <text x="410" y="554" class="tekst">HTTPS-ingress, min 0 / max 1</text>
+
+  <rect x="680" y="475" width="225" height="90" class="blok" stroke="#107c10"/>
+  <text x="695" y="498" class="kop">portfolio-api</text>
+  <text x="695" y="518" class="tekst">ASP.NET Core 10 Web API</text>
+  <text x="695" y="536" class="tekst">Identity-cookie, rollen, CSRF</text>
+  <text x="695" y="554" class="tekst">HTTPS-ingress, min 0 / max 1</text>
+
+  <text x="925" y="494" class="label">Express-beperkingen:</text>
+  <text x="925" y="514" class="tekst">• geen managed identity</text>
+  <text x="925" y="532" class="tekst">• geen interne ingress</text>
+  <text x="925" y="550" class="tekst">• registry-inlog alleen</text>
+  <text x="937" y="566" class="tekst">bij het aanmaken</text>
+
+  <!-- Azure naar apps -->
+  <line x1="755" y1="400" x2="755" y2="473" class="lijn" marker-end="url(#pijl)"/>
+  <text x="762" y="424" class="label">image pull (ca-pull)</text>
+  <line x1="1025" y1="400" x2="1025" y2="438" class="lijn" marker-end="url(#pijl)"/>
+  <text x="1032" y="424" class="label">update --image</text>
+
+  <!-- SQL -->
+  <rect x="680" y="610" width="225" height="100" class="blok" stroke="#b4009e"/>
+  <text x="695" y="634" class="kop">Azure SQL Database</text>
+  <text x="695" y="654" class="tekst">PortfolioDb – Basic (5 DTU)</text>
+  <text x="695" y="672" class="tekst">server portfolio-sql-ruben</text>
+  <text x="695" y="690" class="tekst">firewall + SQL-authenticatie</text>
+
+  <!-- Bezoeker -->
+  <rect x="90" y="475" width="210" height="90" class="blok" stroke="#555"/>
+  <text x="105" y="500" class="kop">Bezoeker (browser)</text>
+  <text x="105" y="522" class="tekst">https://portfolio-web.</text>
+  <text x="105" y="540" class="tekst">…azurecontainerapps.io</text>
+
+  <!-- Runtime-verkeer -->
+  <line x1="300" y1="520" x2="393" y2="520" class="lijn" marker-end="url(#pijl)"/>
+  <text x="310" y="512" class="label">HTTPS</text>
+  <line x1="620" y1="520" x2="678" y2="520" class="lijn" marker-end="url(#pijl)"/>
+  <text x="626" y="512" class="label">HTTPS</text>
+  <line x1="792" y1="565" x2="792" y2="608" class="lijn" marker-end="url(#pijl)"/>
+  <text x="800" y="592" class="label">TLS :1433 (Encrypt=True)</text>
+
+  <!-- Migraties -->
+  <path d="M55,170 L55,750 L960,750 L960,660 L907,660" class="stippel" marker-end="url(#pijl)"/>
+  <text x="380" y="744" class="label">EF Core-migraties: eenmalig handmatig vanaf de laptop (dotnet ef database update)</text>
+
+  <!-- Legenda -->
+  <line x1="30" y1="782" x2="70" y2="782" class="lijn"/>
+  <text x="78" y="786" class="tekst">automatisch (deploy of gebruik)</text>
+  <line x1="300" y1="782" x2="340" y2="782" class="stippel"/>
+  <text x="348" y="786" class="tekst">eenmalig, handmatig</text>
+</svg>
