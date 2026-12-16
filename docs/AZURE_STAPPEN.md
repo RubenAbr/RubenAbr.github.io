@@ -54,12 +54,21 @@ Laat bij beide ingresses **Allow insecure connections uit** staan. Azure beëind
 
 De MovieLab-handleiding laat beide apps images ophalen met een **system assigned managed identity** en de rol **AcrPull**. In dit project kan dat niet: de portal maakte `cae-portfolio` aan als **Express**-environment, en daar wordt een managed identity op een Container App niet ondersteund (`ExpressSystemAssignedIdentityNotSupported`). Erger nog: een app waarop de identity al aanstaat, is daarna niet meer te wijzigen, ook niet om de identity uit te zetten. Beide apps moesten daarom verwijderd en zonder identity opnieuw aangemaakt worden. Zet bij een Express-environment dus **geen** identity aan op de apps.
 
-Gebruik in plaats daarvan het **admin-account van de registry**:
+Ook het **admin-account** van de registry werkt niet in Express (`BuildFailed: Authentication failed when pulling container image`, ook via de portal getest). Wat wel werkt, is een **repository-scoped ACR-token** met alleen leesrechten. Een Express-environment is in dit Azure for Students-abonnement niet te vermijden: ook via de CLI (`az containerapp env create`, met en zonder `--enable-workload-profiles false`) maakte Azure steeds een Express-environment.
 
-1. Zet bij de registry onder *Settings > Access keys* **Admin user** aan. Bekijk of kopieer de wachtwoorden niet; dat is niet nodig.
-2. De workflow haalt bij iedere deploy de gebruikersnaam en het wachtwoord op met `az acr credential show` (de GitHub-identity heeft daarvoor Contributor op de resource group), maskeert het wachtwoord in de log met `::add-mask::` en geeft het door met `az containerapp registry set --username … --password …`. Azure bewaart het dan als secret in de app.
+1. Maak eenmalig in **Cloud Shell** (knop `>_` in de portal) het token aan. Het wachtwoord hoef je niet te bewaren:
 
-Het registry-wachtwoord staat zo nergens in GitHub of in de repository. Wil je het vervangen, klik dan bij *Access keys* op *Regenerate*; de volgende deploy gebruikt automatisch het nieuwe wachtwoord.
+   ```bash
+   az acr token create -n ca-pull -r portfolioruben \
+     --repository portfolio-api content/read --repository portfolio-web content/read \
+     --query name -o tsv
+   ```
+
+   Let op: de CLI toont het gegenereerde wachtwoord als waarschuwing op het scherm. Dat is niet erg, want de workflow maakt bij iedere deploy een nieuw wachtwoord en het oude vervalt daarmee.
+2. Laat de **Admin user** van de registry uit.
+3. De workflow maakt bij iedere deploy een nieuw wachtwoord voor het token met `az acr token credential generate` (de GitHub-identity mag dat via Contributor op de resource group), maskeert het in de log met `::add-mask::` en geeft het door met `az containerapp registry set --username ca-pull --password …`. Azure bewaart het als secret in de app.
+
+Het token mag alleen deze twee images **lezen**. Het wachtwoord staat nergens in GitHub of in de repository en wordt bij elke deploy vervangen.
 
 ## 4 GitHub mag publiceren (OIDC)
 
