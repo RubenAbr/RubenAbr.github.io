@@ -96,26 +96,12 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      # Het Express-environment ondersteunt geen managed identity en geen admin-account
-      # voor het ophalen van images. Wel een ACR-token (ca-pull) dat alleen
-      # portfolio-api en portfolio-web mag lezen. Bij iedere deploy krijgt dat token
-      # een nieuw wachtwoord; dat wordt gemaskeerd en staat nergens in GitHub.
-      - name: Registry-inlog voor de apps vernieuwen
-        env:
-          ACR_NAME: ${{ vars.ACR_NAME }}
-        run: |
-          ACR_PASS=$(az acr token credential generate -n ca-pull -r "$ACR_NAME" \
-            --password1 --query "passwords[0].value" -o tsv 2>/dev/null) \
-            || { echo "::error::Wachtwoord van het ACR-token vernieuwen is mislukt"; exit 1; }
-          echo "::add-mask::$ACR_PASS"
-          echo "ACR_USER=ca-pull" >> "$GITHUB_ENV"
-          echo "ACR_PASS=$ACR_PASS" >> "$GITHUB_ENV"
+      # De registry-inlog (ACR-token ca-pull) en de ingress zijn eenmalig ingesteld
+      # bij het aanmaken van de apps (zie docs/AZURE_STAPPEN.md). In een Express-environment
+      # breekt het ophalen van images als je de registry-inlog later wijzigt.
+      # De workflow zet daarom alleen de nieuwe image-versie op de apps.
       - name: Nieuwe API-versie
         run: |
-          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --type internal --target-port 8080 --transport auto --output none
-          az containerapp registry set -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --server "$ACR_LOGIN_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" \
             --image "$ACR_LOGIN_SERVER/portfolio-api:$GITHUB_SHA" --output none
       - name: Nieuwe frontend-versie
@@ -123,10 +109,6 @@ jobs:
           set -euo pipefail
           API_HOST=$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_APP" \
             --query properties.configuration.ingress.fqdn -o tsv)
-          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --type external --target-port 8080 --transport auto --output none
-          az containerapp registry set -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --server "$ACR_LOGIN_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$WEB_APP" \
             --image "$ACR_LOGIN_SERVER/portfolio-web:$GITHUB_SHA" \
             --set-env-vars "API_ORIGIN=https://$API_HOST" --output none

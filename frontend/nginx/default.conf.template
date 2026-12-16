@@ -5,7 +5,7 @@ server {
   index index.html;
 
   location /api/ {
-    # API_ORIGIN komt uit een omgevingsvariabele: lokaal http://api:8080, in Azure de interne API-app.
+    # API_ORIGIN komt uit een omgevingsvariabele: lokaal http://api:8080, in Azure het HTTPS-adres van de API-app.
     # Geen slash achter de upstream: /api/... blijft behouden.
     proxy_pass ${API_ORIGIN};
     proxy_http_version 1.1;
